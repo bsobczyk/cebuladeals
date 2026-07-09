@@ -31,5 +31,13 @@ services:
       - ./services/property-service/alembic:/app/alembic
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
+  frontend:
+    build: ./frontend
+    container_name: cebuladeals-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - property-service
+
 volumes:
   pgdata:
