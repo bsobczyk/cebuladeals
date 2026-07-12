@@ -42,7 +42,7 @@ import {
   formatPricePerM2,
   formatRooms,
 } from "@/lib/format";
-import { getOfferById, getOffers } from "@/lib/offers";
+import { getOfferById } from "@/lib/offers";
 
 export async function generateMetadata(props: {
   params: Promise<{ id: string }>;
@@ -50,11 +50,6 @@ export async function generateMetadata(props: {
   const { id } = await props.params;
   const offer = await getOfferById(id);
   return { title: offer?.title ?? "Oferta" };
-}
-
-export async function generateStaticParams() {
-  const offers = await getOffers();
-  return offers.map((offer) => ({ id: offer.id }));
 }
 
 function Param({

@@ -30,14 +30,23 @@ services:
       - ./services/property-service/app:/app/app
       - ./services/property-service/alembic:/app/alembic
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   frontend:
     build: ./frontend
     container_name: cebuladeals-frontend
     ports:
       - "3000:3000"
+    environment:
+      ENV: ${ENV:-}
+      PROPERTY_API_URL: http://property-service:8000
     depends_on:
-      - property-service
+      property-service:
+        condition: service_healthy
 
 volumes:
   pgdata:
