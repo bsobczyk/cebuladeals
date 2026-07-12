@@ -20,8 +20,8 @@ function placeholderImages(seed: string, count = 4): string[] {
   );
 }
 
-export function portalNamesById(portals: ApiPortal[]): Map<string, string> {
-  return new Map(portals.map((portal) => [portal.id, portal.name]));
+export function portalsById(portals: ApiPortal[]): Map<string, ApiPortal> {
+  return new Map(portals.map((portal) => [portal.id, portal]));
 }
 
 export function portalIdsByName(portals: ApiPortal[]): Map<string, string> {
@@ -30,27 +30,36 @@ export function portalIdsByName(portals: ApiPortal[]): Map<string, string> {
 
 export function apiOfferToOffer(
   api: ApiOffer,
-  portalNames: Map<string, string>,
+  portals: Map<string, ApiPortal>,
 ): Offer {
+  const portal = portals.get(api.portal_id);
   const pricePerM2 = api.price_per_m2 !== null ? Number(api.price_per_m2) : 0;
-  const areaM2 = Number(api.area_m2);
+  const areaM2 = api.area_m2 !== null ? Number(api.area_m2) : undefined;
+  // Cena z bazy (migracja 0003); wyliczenie z m² tylko jako fallback
+  const price =
+    api.price !== null
+      ? Number(api.price)
+      : Math.round(pricePerM2 * (areaM2 ?? 0));
 
   return {
     id: api.id,
     title: api.title,
-    portalName: portalNames.get(api.portal_id) ?? "—",
+    portalName: portal?.name ?? "—",
+    portalIcon: portal?.icon_url ?? undefined,
     url: api.url,
     status: "active",
-    images: placeholderImages(api.id),
+    images: api.thumbnail_url
+      ? [api.thumbnail_url, ...placeholderImages(api.id, 3)]
+      : placeholderImages(api.id),
     city: api.city ?? "—",
     district: api.district ?? "—",
     address: api.address ?? undefined,
     areaM2,
-    roomsCount: api.rooms_count,
+    roomsCount: api.rooms_count ?? undefined,
     floor: api.floor ?? undefined,
     buildingType: api.building_type ?? undefined,
     isTwoStory: api.is_two_story,
-    price: Math.round(pricePerM2 * areaM2),
+    price,
     pricePerM2,
     rentAmount:
       api.rent_currency_amount !== null
@@ -87,12 +96,14 @@ export function offerToCreatePayload(
     portal_id: portalId,
     url: offer.url,
     thumbnail_url: offer.images[0] ?? null,
+    external_id: null,
     city: offer.city,
     district: offer.district,
     address: offer.address ?? null,
+    price: String(offer.price),
     price_per_m2: String(offer.pricePerM2),
-    area_m2: String(offer.areaM2),
-    rooms_count: offer.roomsCount,
+    area_m2: offer.areaM2 !== undefined ? String(offer.areaM2) : null,
+    rooms_count: offer.roomsCount ?? null,
     floor: offer.floor ?? null,
     is_high_ground_floor: false,
     building_type: offer.buildingType ?? null,

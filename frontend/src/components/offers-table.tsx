@@ -24,8 +24,8 @@ type SortDirection = "asc" | "desc";
 const SORT_VALUES: Record<SortKey, (offer: Offer) => number> = {
   price: (o) => o.price,
   pricePerM2: (o) => o.pricePerM2,
-  areaM2: (o) => o.areaM2,
-  roomsCount: (o) => o.roomsCount,
+  areaM2: (o) => o.areaM2 ?? 0,
+  roomsCount: (o) => o.roomsCount ?? 0,
   createdAt: (o) => new Date(o.createdAt).getTime(),
 };
 
@@ -164,8 +164,17 @@ export function OffersTable({ offers }: { offers: Offer[] }) {
                   href={`/offers/${offer.id}`}
                   className="block focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
-                  <p className="truncate font-medium group-hover:text-primary">
-                    {offer.title}
+                  <p className="flex items-center gap-1.5 font-medium group-hover:text-primary">
+                    {offer.portalIcon && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={offer.portalIcon}
+                        alt={offer.portalName}
+                        title={offer.portalName}
+                        className="size-4 shrink-0 rounded-[3px] object-contain"
+                      />
+                    )}
+                    <span className="truncate">{offer.title}</span>
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {offer.city}, {offer.district}
@@ -179,7 +188,7 @@ export function OffersTable({ offers }: { offers: Offer[] }) {
                 {formatPricePerM2(offer.pricePerM2)}
               </TableCell>
               <TableCell>{formatArea(offer.areaM2)}</TableCell>
-              <TableCell>{offer.roomsCount}</TableCell>
+              <TableCell>{offer.roomsCount ?? "—"}</TableCell>
               <TableCell>
                 <StatusBadge status={offer.status} />
               </TableCell>

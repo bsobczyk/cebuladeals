@@ -12,14 +12,20 @@ class OfferBase(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     portal_id: uuid.UUID
     url: str = Field(min_length=1)
-    area_m2: Decimal = Field(gt=0, le=Decimal("9999.99"), decimal_places=2)
-    rooms_count: int = Field(ge=0)
+
+    # Parametry — opcjonalne od migracji 0003 (scraper nie zawsze je zna)
+    area_m2: Decimal | None = Field(
+        default=None, gt=0, le=Decimal("9999.99"), decimal_places=2
+    )
+    rooms_count: int | None = Field(default=None, ge=0)
+    external_id: str | None = Field(default=None, max_length=64)
 
     # Lokalizacja i podstawowe parametry
     thumbnail_url: str | None = None
     city: str | None = Field(default=None, max_length=100)
     district: str | None = Field(default=None, max_length=100)
     address: str | None = Field(default=None, max_length=255)
+    price: Decimal | None = Field(default=None, gt=0, decimal_places=2)
     price_per_m2: Decimal | None = Field(default=None, gt=0, decimal_places=2)
     floor: int | None = None
     is_high_ground_floor: bool = False

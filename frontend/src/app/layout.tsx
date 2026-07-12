@@ -16,11 +16,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Cebul.io — panel agenta",
-    template: "%s | Cebul.io",
+    default: "CebulaDeals — panel agenta",
+    template: "%s | CebulaDeals",
   },
   description:
-    "Nowoczesne narzędzie dla agentów nieruchomości — oferty, szczegóły i CRM w jednym miejscu.",
+    "CebulaDeals — portal dla agentów nieruchomości: oferty, szczegóły i CRM w jednym miejscu.",
 };
 
 export default function RootLayout({
@@ -39,7 +39,7 @@ export default function RootLayout({
           {children}
         </main>
         <footer className="border-t border-border/60 py-6 text-center text-xs text-muted-foreground">
-          Cebul.io — narzędzie dla agentów nieruchomości
+          CebulaDeals — portal dla agentów nieruchomości
         </footer>
       </body>
     </html>

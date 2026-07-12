@@ -1,0 +1,98 @@
+import json
+import logging
+import re
+from decimal import Decimal, InvalidOperation
+
+from app.models import ScrapedOffer
+from app.scrapers.http import fetch_html
+from app.targets import ScrapeTarget
+
+logger = logging.getLogger(__name__)
+
+NEXT_DATA_RE = re.compile(
+    r'<script id="__NEXT_DATA__" type="application/json"[^>]*>(.*?)</script>',
+    re.DOTALL,
+)
+
+ROOMS_MAP = {
+    "ONE": 1, "TWO": 2, "THREE": 3, "FOUR": 4, "FIVE": 5,
+    "SIX": 6, "SEVEN": 7, "EIGHT": 8, "NINE": 9, "TEN": 10, "MORE": 11,
+}
+
+FLOOR_MAP = {
+    "CELLAR": -1, "GROUND": 0, "FIRST": 1, "SECOND": 2, "THIRD": 3,
+    "FOURTH": 4, "FIFTH": 5, "SIXTH": 6, "SEVENTH": 7, "EIGHTH": 8,
+    "NINTH": 9, "TENTH": 10, "ABOVE_TENTH": 11,
+}
+
+
+def _decimal(value: object) -> Decimal | None:
+    if value is None:
+        return None
+    try:
+        return round(Decimal(str(value)), 2)
+    except InvalidOperation:
+        return None
+
+
+def _money(field: dict | None) -> Decimal | None:
+    return _decimal((field or {}).get("value"))
+
+
+def parse_items(html: str, target: ScrapeTarget) -> list[ScrapedOffer]:
+    match = NEXT_DATA_RE.search(html)
+    if not match:
+        raise ValueError("Brak __NEXT_DATA__ w odpowiedzi Otodom")
+
+    data = json.loads(match.group(1))
+    items = (
+        data.get("props", {})
+        .get("pageProps", {})
+        .get("data", {})
+        .get("searchAds", {})
+        .get("items", [])
+    )
+
+    offers: list[ScrapedOffer] = []
+    for item in items:
+        # Wpisy INVESTMENT to całe inwestycje deweloperskie (bez ceny/metrażu),
+        # nie pojedyncze ogłoszenia — pomijamy.
+        if item.get("estate") == "INVESTMENT":
+            continue
+        try:
+            offers.append(_item_to_offer(item))
+        except Exception:
+            logger.exception("Otodom: pominięto ogłoszenie id=%s", item.get("id"))
+    return offers
+
+
+def _item_to_offer(item: dict) -> ScrapedOffer:
+    address = (item.get("location") or {}).get("address") or {}
+    images = item.get("images") or []
+    rooms_raw = item.get("roomsNumber")
+    floor_raw = item.get("floorNumber")
+
+    return ScrapedOffer(
+        portal_name="Otodom",
+        external_id=str(item["id"]),
+        title=item["title"][:255],
+        url=f"https://www.otodom.pl/pl/oferta/{item['slug']}",
+        thumbnail_url=(images[0] or {}).get("medium") if images else None,
+        city=(address.get("city") or {}).get("name"),
+        district=(address.get("district") or {}).get("name"),
+        price=_money(item.get("totalPrice")),
+        price_per_m2=_money(item.get("pricePerSquareMeter")),
+        area_m2=_decimal(item.get("areaInSquareMeters")),
+        rooms_count=ROOMS_MAP.get(rooms_raw) if rooms_raw else None,
+        floor=FLOOR_MAP.get(floor_raw) if floor_raw else None,
+        market_type=None,  # lista wyników nie podaje rynku wprost
+        advertiser_type="prywatny" if item.get("isPrivateOwner") else "firmowy",
+        description=item.get("shortDescription") or None,
+    )
+
+
+async def scrape(target: ScrapeTarget) -> list[ScrapedOffer]:
+    html = await fetch_html(target.url)
+    offers = parse_items(html, target)
+    logger.info("Otodom (%s): sparsowano %d ogłoszeń", target.city, len(offers))
+    return offers

@@ -51,6 +51,7 @@ class Advertisement(Base):
     )
     url: Mapped[str] = mapped_column(Text, unique=True)
     thumbnail_url: Mapped[str | None] = mapped_column(Text)
+    external_id: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")
     )
@@ -62,9 +63,10 @@ class Advertisement(Base):
     city: Mapped[str | None] = mapped_column(String(100))
     district: Mapped[str | None] = mapped_column(String(100))
     address: Mapped[str | None] = mapped_column(String(255))
+    price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     price_per_m2: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    area_m2: Mapped[Decimal] = mapped_column(Numeric(6, 2))
-    rooms_count: Mapped[int] = mapped_column(Integer)
+    area_m2: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    rooms_count: Mapped[int | None] = mapped_column(Integer)
     floor: Mapped[int | None] = mapped_column(Integer)
     is_high_ground_floor: Mapped[bool | None] = mapped_column(
         Boolean, server_default=text("false")

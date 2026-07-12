@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
@@ -8,11 +9,16 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            C
-          </span>
+          <Image
+            src="/assets/logo/logo.png"
+            alt="Logo CebulaDeals"
+            width={32}
+            height={32}
+            className="size-8 rounded-lg object-contain"
+            priority
+          />
           <span className="text-base font-semibold tracking-tight">
-            Cebul<span className="text-primary">.io</span>
+            Cebula<span className="text-primary">Deals</span>
           </span>
         </Link>
 

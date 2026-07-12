@@ -22,6 +22,8 @@ export interface Offer {
   id: string;
   title: string;
   portalName: string;
+  /** Ścieżka do ikony portalu (public/), np. /assets/logo/olx-logo.png */
+  portalIcon?: string;
   url: string;
   status: OfferStatus;
   /** Pierwsze zdjęcie pełni rolę miniatury na kafelku. */
@@ -32,9 +34,9 @@ export interface Offer {
   district: string;
   address?: string;
 
-  // Parametry
-  areaM2: number;
-  roomsCount: number;
+  // Parametry (scrapowane oferty mogą ich nie mieć)
+  areaM2?: number;
+  roomsCount?: number;
   floor?: number;
   buildingType?: string;
   isTwoStory?: boolean;

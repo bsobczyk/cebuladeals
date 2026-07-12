@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "picsum.photos" },
       { protocol: "https", hostname: "fastly.picsum.photos" },
+      // Miniatury scrapowanych ogłoszeń (OLX/Otodom używają wspólnego CDN)
+      { protocol: "https", hostname: "**.olxcdn.com" },
+      { protocol: "https", hostname: "**.otodomcdn.pl" },
     ],
   },
 };

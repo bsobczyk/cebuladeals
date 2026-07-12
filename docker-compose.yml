@@ -36,6 +36,24 @@ services:
       timeout: 5s
       retries: 20
 
+  scraper-service:
+    build: ./services/scraper-service
+    container_name: cebuladeals-scraper-service
+    environment:
+      SCRAPER_INTERVAL: ${SCRAPER_INTERVAL:-3600000}
+      SCRAPER_TARGETS: ${SCRAPER_TARGETS:-olx mieszkania sprzedaz dabrowa-gornicza,otodom sprzedaz dabrowa-gornicza}
+      PROPERTY_API_URL: http://property-service:8000
+    ports:
+      - "8001:8000"
+    depends_on:
+      property-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   frontend:
     build: ./frontend
     container_name: cebuladeals-frontend
@@ -44,8 +62,11 @@ services:
     environment:
       ENV: ${ENV:-}
       PROPERTY_API_URL: http://property-service:8000
+      SCRAPER_API_URL: http://scraper-service:8000
     depends_on:
       property-service:
+        condition: service_healthy
+      scraper-service:
         condition: service_healthy
 
 volumes:

@@ -16,11 +16,13 @@ export function formatPricePerM2(value: number): string {
   return `${plnFormatter.format(value)}/m²`;
 }
 
-export function formatArea(value: number): string {
+export function formatArea(value?: number): string {
+  if (value === undefined) return "—";
   return `${numberFormatter.format(value)} m²`;
 }
 
-export function formatRooms(count: number): string {
+export function formatRooms(count?: number): string {
+  if (count === undefined) return "—";
   if (count === 1) return "1 pokój";
   if (count >= 2 && count <= 4) return `${count} pokoje`;
   return `${count} pokoi`;

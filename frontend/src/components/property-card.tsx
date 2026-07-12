@@ -40,6 +40,14 @@ export function PropertyCard({
           variant="secondary"
           className="absolute top-3 right-3 bg-background/85 text-foreground shadow-sm backdrop-blur-sm"
         >
+          {offer.portalIcon && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={offer.portalIcon}
+              alt=""
+              className="size-3.5 rounded-[3px] object-contain"
+            />
+          )}
           {offer.portalName}
         </Badge>
       </div>

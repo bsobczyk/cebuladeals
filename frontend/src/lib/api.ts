@@ -15,14 +15,16 @@ export interface ApiOffer {
   portal_id: string;
   url: string;
   thumbnail_url: string | null;
+  external_id: string | null;
   created_at: string;
   updated_at: string;
   city: string | null;
   district: string | null;
   address: string | null;
+  price: string | null;
   price_per_m2: string | null;
-  area_m2: string;
-  rooms_count: number;
+  area_m2: string | null;
+  rooms_count: number | null;
   floor: number | null;
   is_high_ground_floor: boolean;
   building_type: string | null;
