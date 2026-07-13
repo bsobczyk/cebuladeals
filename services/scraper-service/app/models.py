@@ -16,6 +16,9 @@ class ScrapedOffer(BaseModel):
     published_at: datetime | None = None  # data publikacji na portalu
     city: str | None = None
     district: str | None = None
+    # Współrzędne z portalu — tylko do geokodowania dzielnicy, nie publikowane
+    latitude: float | None = None
+    longitude: float | None = None
     price: Decimal | None = None
     price_per_m2: Decimal | None = None
     area_m2: Decimal | None = None

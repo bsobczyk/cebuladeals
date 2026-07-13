@@ -5,6 +5,7 @@ import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
+from app.districts import find_district, geo_resolver
 from app.models import ScrapedOffer
 from app.scrapers.http import fetch_html
 from app.targets import ScrapeTarget
@@ -97,6 +98,7 @@ def parse_ads(html: str, target: ScrapeTarget) -> list[ScrapedOffer]:
 def _ad_to_offer(ad: dict) -> ScrapedOffer:
     params = _param_map(ad)
     location = ad.get("location") or {}
+    ad_map = ad.get("map") or {}
 
     # Część ogłoszeń na OLX to wpisy partnerskie z Otodom — externalUrl
     # wskazuje ogłoszenie źródłowe. Przypisujemy je do portalu Otodom
@@ -127,6 +129,8 @@ def _ad_to_offer(ad: dict) -> ScrapedOffer:
         published_at=_parse_published_at(ad),
         city=location.get("cityName"),
         district=location.get("districtName"),
+        latitude=ad_map.get("lat"),
+        longitude=ad_map.get("lon"),
         price=_decimal(regular_price.get("value")),
         price_per_m2=_decimal(price_per_m2_raw),
         area_m2=_parse_area(params),
@@ -140,8 +144,25 @@ def _ad_to_offer(ad: dict) -> ScrapedOffer:
     )
 
 
+async def _fill_district(offer: ScrapedOffer, city_slug: str) -> None:
+    """Portal -> tytuł/opis (słownik) -> odwrotne geokodowanie współrzędnych."""
+    if offer.district:
+        return
+    offer.district = find_district(city_slug, offer.title, offer.description)
+    if not offer.district and offer.latitude and offer.longitude:
+        offer.district = await geo_resolver.resolve(offer.latitude, offer.longitude)
+
+
 async def scrape(target: ScrapeTarget) -> list[ScrapedOffer]:
     html = await fetch_html(target.url)
     offers = parse_ads(html, target)
-    logger.info("OLX (%s): sparsowano %d ogłoszeń", target.city, len(offers))
+    for offer in offers:
+        await _fill_district(offer, target.city)
+    with_district = sum(1 for o in offers if o.district)
+    logger.info(
+        "OLX (%s): sparsowano %d ogłoszeń, %d z dzielnicą",
+        target.city,
+        len(offers),
+        with_district,
+    )
     return offers

@@ -69,7 +69,8 @@ export function PropertyCard({
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <MapPin className="size-3.5 shrink-0 text-primary" />
           <span className="truncate">
-            {offer.city}, {offer.district}
+            {offer.city}
+            {offer.district ? `, ${offer.district}` : ""}
           </span>
         </p>
 

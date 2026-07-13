@@ -177,7 +177,8 @@ export function OffersTable({ offers }: { offers: Offer[] }) {
                     <span className="truncate">{offer.title}</span>
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {offer.city}, {offer.district}
+                    {offer.city}
+                    {offer.district ? `, ${offer.district}` : ""}
                   </p>
                 </Link>
               </TableCell>

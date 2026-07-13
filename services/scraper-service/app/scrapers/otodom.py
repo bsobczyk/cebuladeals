@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
+from app.districts import find_district
 from app.models import ScrapedOffer
 from app.scrapers.http import fetch_html
 from app.targets import ScrapeTarget
@@ -88,6 +89,16 @@ def parse_items(html: str, target: ScrapeTarget) -> list[ScrapedOffer]:
     return offers
 
 
+def _district(item: dict) -> str | None:
+    location = item.get("location") or {}
+    # reverseGeocoding portalu ma pełną hierarchię lokalizacji z dzielnicą
+    for loc in (location.get("reverseGeocoding") or {}).get("locations") or []:
+        if loc.get("locationLevel") == "district" and loc.get("name"):
+            return loc["name"]
+    address = location.get("address") or {}
+    return (address.get("district") or {}).get("name")
+
+
 def _item_to_offer(item: dict) -> ScrapedOffer:
     address = (item.get("location") or {}).get("address") or {}
     images = _image_urls(item)
@@ -103,7 +114,7 @@ def _item_to_offer(item: dict) -> ScrapedOffer:
         images=images,
         published_at=_parse_published_at(item),
         city=(address.get("city") or {}).get("name"),
-        district=(address.get("district") or {}).get("name"),
+        district=_district(item),
         price=_money(item.get("totalPrice")),
         price_per_m2=_money(item.get("pricePerSquareMeter")),
         area_m2=_decimal(item.get("areaInSquareMeters")),
@@ -118,5 +129,15 @@ def _item_to_offer(item: dict) -> ScrapedOffer:
 async def scrape(target: ScrapeTarget) -> list[ScrapedOffer]:
     html = await fetch_html(target.url)
     offers = parse_items(html, target)
-    logger.info("Otodom (%s): sparsowano %d ogłoszeń", target.city, len(offers))
+    for offer in offers:
+        if not offer.district:
+            # ulica z adresu bywa jedyną wskazówką (np. nazwa osiedla w tytule)
+            offer.district = find_district(target.city, offer.title, offer.description)
+    with_district = sum(1 for o in offers if o.district)
+    logger.info(
+        "Otodom (%s): sparsowano %d ogłoszeń, %d z dzielnicą",
+        target.city,
+        len(offers),
+        with_district,
+    )
     return offers

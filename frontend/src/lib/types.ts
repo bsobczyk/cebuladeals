@@ -31,7 +31,7 @@ export interface Offer {
 
   // Lokalizacja
   city: string;
-  district: string;
+  district?: string;
   address?: string;
 
   // Parametry (scrapowane oferty mogą ich nie mieć)

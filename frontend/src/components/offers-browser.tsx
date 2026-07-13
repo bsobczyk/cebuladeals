@@ -44,7 +44,7 @@ export function OffersBrowser({ offers }: { offers: Offer[] }) {
       if (status !== "all" && offer.status !== status) return false;
       if (!needle) return true;
       const haystack =
-        `${offer.title} ${offer.city} ${offer.district} ${offer.address ?? ""}`.toLowerCase();
+        `${offer.title} ${offer.city} ${offer.district ?? ""} ${offer.address ?? ""}`.toLowerCase();
       return haystack.includes(needle);
     });
   }, [offers, query, status]);

@@ -121,7 +121,8 @@ export default async function OfferDetailsPage(props: {
           </h1>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <MapPin className="size-4 text-primary" />
-            {offer.city}, {offer.district}
+            {offer.city}
+            {offer.district ? `, ${offer.district}` : ""}
             {offer.address ? `, ${offer.address}` : ""}
           </p>
         </div>

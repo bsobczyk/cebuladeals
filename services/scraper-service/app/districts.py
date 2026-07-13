@@ -1,0 +1,115 @@
+"""
+Ustalanie dzielnicy ogłoszenia.
+
+Kolejność: dane portalu -> dopasowanie nazwy dzielnicy w tytule/opisie
+(słownik rdzeni odpornych na polską odmianę) -> odwrotne geokodowanie
+współrzędnych przez Nominatim (OSM), z cache i limitem 1 żądanie/s.
+"""
+
+import asyncio
+import logging
+import time
+import unicodedata
+
+import httpx
+
+logger = logging.getLogger(__name__)
+
+# Rdzenie nazw dzielnic (znormalizowane: małe litery, bez diakrytyków).
+# Kolejność ma znaczenie — dłuższe/bardziej specyficzne rdzenie najpierw.
+DISTRICT_STEMS: dict[str, list[tuple[str, str]]] = {
+    "dabrowa-gornicza": [
+        ("podleknic", "Podłęknice"),
+        ("strzemieszyce mal", "Strzemieszyce Małe"),
+        ("strzemieszyc", "Strzemieszyce Wielkie"),
+        ("golonog", "Gołonóg"),
+        ("zabkowic", "Ząbkowice"),
+        ("mydlic", "Mydlice"),
+        ("reden", "Reden"),
+        ("leknic", "Łęknice"),
+        ("pogori", "Pogoria"),
+        ("ujejsc", "Ujejsce"),
+        ("tucznaw", "Tucznawa"),
+        ("bledow", "Błędów"),
+        ("okradzionow", "Okradzionów"),
+        ("losien", "Łosień"),
+        ("losni", "Łosień"),
+        ("antoniow", "Antoniów"),
+        ("trzebieslawic", "Trzebiesławice"),
+        ("korzeniec", "Korzeniec"),
+        ("sikork", "Sikorka"),
+        ("dziewiat", "Dziewiąty"),
+        ("centrum", "Centrum"),
+    ],
+}
+
+
+def _normalize(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return stripped.replace("ł", "l")
+
+
+def find_district(city_slug: str | None, *texts: str | None) -> str | None:
+    """Szuka nazwy dzielnicy w przekazanych tekstach (tytuł, opis, ulica)."""
+    stems = DISTRICT_STEMS.get(_normalize(city_slug or ""))
+    if not stems:
+        return None
+    haystack = _normalize(" ".join(t for t in texts if t))
+    for stem, canonical in stems:
+        if stem in haystack:
+            return canonical
+    return None
+
+
+class GeoDistrictResolver:
+    """Odwrotne geokodowanie Nominatim: współrzędne -> nazwa dzielnicy."""
+
+    NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
+    # Pola adresu OSM od najbardziej do najmniej "dzielnicowego"
+    ADDRESS_KEYS = ("suburb", "quarter", "city_district", "neighbourhood", "hamlet")
+
+    def __init__(self) -> None:
+        self._cache: dict[tuple[float, float], str | None] = {}
+        self._lock = asyncio.Lock()
+        self._last_request = 0.0
+
+    async def resolve(self, lat: float, lon: float) -> str | None:
+        key = (round(lat, 3), round(lon, 3))
+        if key in self._cache:
+            return self._cache[key]
+
+        async with self._lock:  # polityka Nominatim: max 1 żądanie/s
+            elapsed = time.monotonic() - self._last_request
+            if elapsed < 1.1:
+                await asyncio.sleep(1.1 - elapsed)
+            self._last_request = time.monotonic()
+
+            district: str | None = None
+            try:
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    response = await client.get(
+                        self.NOMINATIM_URL,
+                        params={
+                            "lat": lat,
+                            "lon": lon,
+                            "format": "jsonv2",
+                            "zoom": 14,
+                            "accept-language": "pl",
+                        },
+                        headers={"User-Agent": "CebulaDeals-scraper/0.1 (dev)"},
+                    )
+                    response.raise_for_status()
+                    address = response.json().get("address", {})
+                    for field in self.ADDRESS_KEYS:
+                        if address.get(field):
+                            district = address[field]
+                            break
+            except Exception:
+                logger.warning("Geokodowanie (%s, %s) nie powiodło się", lat, lon)
+
+            self._cache[key] = district
+            return district
+
+
+geo_resolver = GeoDistrictResolver()
