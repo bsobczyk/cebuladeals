@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from app.models import ScrapedOffer
@@ -39,6 +40,27 @@ def _money(field: dict | None) -> Decimal | None:
     return _decimal((field or {}).get("value"))
 
 
+def _parse_published_at(item: dict) -> datetime | None:
+    # createdAtFirst: "2026-07-13T11:25:04Z"; dateCreated: "2026-07-13 12:47:59"
+    for raw in (item.get("createdAtFirst"), item.get("dateCreated")):
+        if not raw:
+            continue
+        try:
+            return datetime.fromisoformat(str(raw).replace(" ", "T"))
+        except ValueError:
+            continue
+    return None
+
+
+def _image_urls(item: dict) -> list[str]:
+    urls = []
+    for image in item.get("images") or []:
+        url = image.get("large") or image.get("medium")
+        if url:
+            urls.append(url)
+    return urls
+
+
 def parse_items(html: str, target: ScrapeTarget) -> list[ScrapedOffer]:
     match = NEXT_DATA_RE.search(html)
     if not match:
@@ -68,7 +90,7 @@ def parse_items(html: str, target: ScrapeTarget) -> list[ScrapedOffer]:
 
 def _item_to_offer(item: dict) -> ScrapedOffer:
     address = (item.get("location") or {}).get("address") or {}
-    images = item.get("images") or []
+    images = _image_urls(item)
     rooms_raw = item.get("roomsNumber")
     floor_raw = item.get("floorNumber")
 
@@ -77,7 +99,9 @@ def _item_to_offer(item: dict) -> ScrapedOffer:
         external_id=str(item["id"]),
         title=item["title"][:255],
         url=f"https://www.otodom.pl/pl/oferta/{item['slug']}",
-        thumbnail_url=(images[0] or {}).get("medium") if images else None,
+        thumbnail_url=images[0] if images else None,
+        images=images,
+        published_at=_parse_published_at(item),
         city=(address.get("city") or {}).get("name"),
         district=(address.get("district") or {}).get("name"),
         price=_money(item.get("totalPrice")),

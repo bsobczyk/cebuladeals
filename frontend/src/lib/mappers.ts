@@ -41,6 +41,13 @@ export function apiOfferToOffer(
       ? Number(api.price)
       : Math.round(pricePerM2 * (areaM2 ?? 0));
 
+  // Prawdziwa galeria z portalu; miniatura lub placeholdery tylko w ostateczności
+  const images = api.images?.length
+    ? api.images
+    : api.thumbnail_url
+      ? [api.thumbnail_url]
+      : placeholderImages(api.id);
+
   return {
     id: api.id,
     title: api.title,
@@ -48,9 +55,7 @@ export function apiOfferToOffer(
     portalIcon: portal?.icon_url ?? undefined,
     url: api.url,
     status: "active",
-    images: api.thumbnail_url
-      ? [api.thumbnail_url, ...placeholderImages(api.id, 3)]
-      : placeholderImages(api.id),
+    images,
     city: api.city ?? "—",
     district: api.district ?? "—",
     address: api.address ?? undefined,
@@ -76,7 +81,8 @@ export function apiOfferToOffer(
     hasElevator: api.has_elevator,
     hasBasement: api.has_basement,
     description: api.full_description ?? "",
-    createdAt: api.created_at,
+    // Data publikacji na portalu; data dodania do bazy tylko jako fallback
+    createdAt: api.published_at ?? api.created_at,
     agent: PLACEHOLDER_AGENT,
   };
 }
@@ -96,7 +102,9 @@ export function offerToCreatePayload(
     portal_id: portalId,
     url: offer.url,
     thumbnail_url: offer.images[0] ?? null,
+    images: offer.images,
     external_id: null,
+    published_at: offer.createdAt,
     city: offer.city,
     district: offer.district,
     address: offer.address ?? null,

@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -11,6 +12,8 @@ class ScrapedOffer(BaseModel):
     title: str
     url: str
     thumbnail_url: str | None = None
+    images: list[str] = []
+    published_at: datetime | None = None  # data publikacji na portalu
     city: str | None = None
     district: str | None = None
     price: Decimal | None = None

@@ -1,6 +1,8 @@
+import html as html_lib
 import json
 import logging
 import re
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from app.models import ScrapedOffer
@@ -25,6 +27,29 @@ def _decimal(value: object) -> Decimal | None:
 
 def _param_map(ad: dict) -> dict[str, dict]:
     return {p["key"]: p for p in ad.get("params", [])}
+
+
+def _clean_description(raw: str | None) -> str | None:
+    """Opisy z OLX zawierają HTML (<br />, <b>...) — zamieniamy na czysty tekst."""
+    if not raw:
+        return None
+    text = re.sub(r"<br\s*/?>", "\n", raw, flags=re.IGNORECASE)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html_lib.unescape(text)
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r" ?\n ?", "\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip() or None
+
+
+def _parse_published_at(ad: dict) -> datetime | None:
+    raw = ad.get("createdTime")  # np. "2026-06-25T09:03:45+02:00"
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw)
+    except ValueError:
+        return None
 
 
 def _parse_area(params: dict[str, dict]) -> Decimal | None:
@@ -98,6 +123,8 @@ def _ad_to_offer(ad: dict) -> ScrapedOffer:
         title=ad["title"][:255],
         url=url,
         thumbnail_url=photos[0] if photos else None,
+        images=photos,
+        published_at=_parse_published_at(ad),
         city=location.get("cityName"),
         district=location.get("districtName"),
         price=_decimal(regular_price.get("value")),
@@ -109,7 +136,7 @@ def _ad_to_offer(ad: dict) -> ScrapedOffer:
         market_type=market_raw if market_raw in MARKET_VALUES else None,
         advertiser_type="firmowy" if ad.get("isBusiness") else "prywatny",
         is_furnished=(furniture_raw == "Tak") if furniture_raw else None,
-        description=ad.get("description") or None,
+        description=_clean_description(ad.get("description")),
     )
 
 

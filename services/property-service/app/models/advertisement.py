@@ -15,7 +15,7 @@ from sqlalchemy import (
     Text,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -51,7 +51,9 @@ class Advertisement(Base):
     )
     url: Mapped[str] = mapped_column(Text, unique=True)
     thumbnail_url: Mapped[str | None] = mapped_column(Text)
+    images: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     external_id: Mapped[str | None] = mapped_column(String(64))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")
     )

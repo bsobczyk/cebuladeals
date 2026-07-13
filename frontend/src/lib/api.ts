@@ -15,7 +15,9 @@ export interface ApiOffer {
   portal_id: string;
   url: string;
   thumbnail_url: string | null;
+  images: string[] | null;
   external_id: string | null;
+  published_at: string | null;
   created_at: string;
   updated_at: string;
   city: string | null;

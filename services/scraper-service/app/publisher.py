@@ -35,6 +35,8 @@ def _payload(offer: ScrapedOffer, portal_id: str) -> dict:
         "url": offer.url,
         "external_id": offer.external_id,
         "thumbnail_url": offer.thumbnail_url,
+        "images": offer.images or None,
+        "published_at": offer.published_at.isoformat() if offer.published_at else None,
         "city": offer.city,
         "district": offer.district,
         "price": str(offer.price) if offer.price else None,

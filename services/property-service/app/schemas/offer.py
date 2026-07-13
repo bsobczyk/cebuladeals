@@ -19,6 +19,8 @@ class OfferBase(BaseModel):
     )
     rooms_count: int | None = Field(default=None, ge=0)
     external_id: str | None = Field(default=None, max_length=64)
+    images: list[str] | None = None
+    published_at: datetime | None = None
 
     # Lokalizacja i podstawowe parametry
     thumbnail_url: str | None = None
