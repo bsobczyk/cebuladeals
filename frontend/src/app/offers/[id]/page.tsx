@@ -128,10 +128,10 @@ export default async function OfferDetailsPage(props: {
         </div>
         <div className="text-right">
           <p className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            {formatPrice(offer.price)}
+            {offer.price ? formatPrice(offer.price) : "Zapytaj o cenę"}
           </p>
           <p className="text-sm text-muted-foreground">
-            {formatPricePerM2(offer.pricePerM2)}
+            {offer.pricePerM2 ? formatPricePerM2(offer.pricePerM2) : ""}
           </p>
         </div>
       </div>

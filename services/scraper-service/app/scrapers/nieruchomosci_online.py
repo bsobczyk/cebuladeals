@@ -9,6 +9,8 @@ OFFER_ID_RE = re.compile(r"/(\d+)\.html")
 
 
 async def scrape(target: ScrapeTarget) -> list[ScrapedOffer]:
+    # addressLocality na tym portalu oznacza miasto (nie dzielnicę) —
+    # włącza to filtrowanie doklejanych ogłoszeń z sąsiednich miast
     return await schema_org.scrape_platform(
-        target, "Nieruchomosci-online", OFFER_ID_RE
+        target, "Nieruchomosci-online", OFFER_ID_RE, locality_is_city=True
     )

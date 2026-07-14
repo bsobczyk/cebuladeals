@@ -88,8 +88,16 @@ def _city_name(blocks: list[dict], items: list[dict]) -> str | None:
     return localities.most_common(1)[0][0] if localities else None
 
 
+def _matches_city(locality: str, target: ScrapeTarget) -> bool:
+    return _normalize(locality) == _normalize(target.city.replace("-", " "))
+
+
 def parse_offers(
-    html: str, target: ScrapeTarget, portal_name: str, offer_id_re: re.Pattern
+    html: str,
+    target: ScrapeTarget,
+    portal_name: str,
+    offer_id_re: re.Pattern,
+    locality_is_city: bool = False,
 ) -> list[ScrapedOffer]:
     blocks = _ld_json_blocks(html)
 
@@ -100,10 +108,22 @@ def parse_offers(
     city_name = _city_name(blocks, items)
 
     offers: list[ScrapedOffer] = []
+    skipped_other_city = 0
     for item in items:
         try:
+            # Gdy addressLocality oznacza miasto (nieruchomosci-online),
+            # odrzucamy doklejane do wyników ogłoszenia z sąsiednich miast.
+            if locality_is_city:
+                locality = (
+                    (item.get("itemOffered") or {}).get("address") or {}
+                ).get("addressLocality")
+                if locality and not _matches_city(locality, target):
+                    skipped_other_city += 1
+                    continue
             offers.append(
-                _item_to_offer(item, city_name, target, portal_name, offer_id_re)
+                _item_to_offer(
+                    item, city_name, target, portal_name, offer_id_re, locality_is_city
+                )
             )
         except Exception:
             logger.exception(
@@ -111,6 +131,13 @@ def parse_offers(
                 portal_name,
                 item.get("url", "?")[:80],
             )
+    if skipped_other_city:
+        logger.info(
+            "%s (%s): odrzucono %d ogłoszeń z innych miast",
+            portal_name,
+            target.city,
+            skipped_other_city,
+        )
     return offers
 
 
@@ -120,6 +147,7 @@ def _item_to_offer(
     target: ScrapeTarget,
     portal_name: str,
     offer_id_re: re.Pattern,
+    locality_is_city: bool = False,
 ) -> ScrapedOffer:
     url = item["url"]
     id_match = offer_id_re.search(url)
@@ -138,10 +166,15 @@ def _item_to_offer(
     if price_per_m2 is None and price and area:
         price_per_m2 = round(price / area, 2)
 
-    # addressLocality to zwykle dzielnica ("Ząbkowice"); gdy portal poda
-    # samo miasto, dzielnicę próbujemy wyłuskać z tytułu/opisu/sluga URL-a
+    # Gratka/Morizon: addressLocality to dzielnica ("Ząbkowice");
+    # nieruchomosci-online: addressLocality to miasto — dzielnicy szukamy
+    # wtedy wyłącznie w tytule/opisie/slugu URL-a (i geokodowaniu ulicy)
     locality = address.get("addressLocality")
-    district = locality if locality and locality != city_name else None
+    district = (
+        locality
+        if locality and locality != city_name and not locality_is_city
+        else None
+    )
     description = accommodation.get("description")
     if not district:
         district = find_district(target.city, item.get("name"), description, url)
@@ -168,15 +201,18 @@ def _item_to_offer(
 
 
 async def scrape_platform(
-    target: ScrapeTarget, portal_name: str, offer_id_re: re.Pattern
+    target: ScrapeTarget,
+    portal_name: str,
+    offer_id_re: re.Pattern,
+    locality_is_city: bool = False,
 ) -> list[ScrapedOffer]:
     html = await fetch_html(target.url)
-    offers = parse_offers(html, target, portal_name, offer_id_re)
+    offers = parse_offers(html, target, portal_name, offer_id_re, locality_is_city)
 
     # Bezpiecznik: gdy strona zwróci inne miasto niż cel (np. listę
     # ogólnopolską przy złym URL-u), nie publikujemy śmieci.
     page_city = offers[0].city if offers else None
-    if page_city and _normalize(page_city) != _normalize(target.city.replace("-", " ")):
+    if page_city and not _matches_city(page_city, target):
         logger.error(
             "%s: strona zwróciła miasto '%s' zamiast '%s' — pomijam wyniki (sprawdź URL celu)",
             portal_name,

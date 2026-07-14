@@ -55,10 +55,10 @@ export function PropertyCard({
       <div className="space-y-3 p-4">
         <div>
           <p className="text-lg font-semibold tracking-tight">
-            {formatPrice(offer.price)}
+            {offer.price ? formatPrice(offer.price) : "Zapytaj o cenę"}
           </p>
           <p className="text-sm text-muted-foreground">
-            {formatPricePerM2(offer.pricePerM2)}
+            {offer.pricePerM2 ? formatPricePerM2(offer.pricePerM2) : "—"}
           </p>
         </div>
 

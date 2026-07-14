@@ -183,10 +183,10 @@ export function OffersTable({ offers }: { offers: Offer[] }) {
                 </Link>
               </TableCell>
               <TableCell className="font-medium">
-                {formatPrice(offer.price)}
+                {offer.price ? formatPrice(offer.price) : "—"}
               </TableCell>
               <TableCell className="text-muted-foreground">
-                {formatPricePerM2(offer.pricePerM2)}
+                {offer.pricePerM2 ? formatPricePerM2(offer.pricePerM2) : "—"}
               </TableCell>
               <TableCell>{formatArea(offer.areaM2)}</TableCell>
               <TableCell>{offer.roomsCount ?? "—"}</TableCell>
