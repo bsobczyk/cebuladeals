@@ -86,8 +86,20 @@ export class ApiError extends Error {
   }
 }
 
-export function apiGetOffers(pageSize = 100): Promise<ApiOfferPage> {
-  return request<ApiOfferPage>(`/offers?page=1&page_size=${pageSize}`);
+export function apiGetOffers(page = 1, pageSize = 100): Promise<ApiOfferPage> {
+  return request<ApiOfferPage>(`/offers?page=${page}&page_size=${pageSize}`);
+}
+
+/** Pobiera wszystkie strony (API ogranicza page_size do 100). */
+export async function apiGetAllOffers(): Promise<ApiOffer[]> {
+  const first = await apiGetOffers(1);
+  const pageCount = Math.ceil(first.total / first.page_size);
+  if (pageCount <= 1) return first.items;
+
+  const restPages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) => apiGetOffers(index + 2)),
+  );
+  return [...first.items, ...restPages.flatMap((page) => page.items)];
 }
 
 export async function apiGetOffer(id: string): Promise<ApiOffer | null> {

@@ -1,4 +1,4 @@
-import { apiGetOffer, apiGetOffers, apiGetPortals } from "./api";
+import { apiGetAllOffers, apiGetOffer, apiGetPortals } from "./api";
 import { apiOfferToOffer, portalsById } from "./mappers";
 import type { Offer } from "./types";
 
@@ -8,9 +8,12 @@ import type { Offer } from "./types";
  */
 
 export async function getOffers(): Promise<Offer[]> {
-  const [portals, page] = await Promise.all([apiGetPortals(), apiGetOffers()]);
+  const [portals, items] = await Promise.all([
+    apiGetPortals(),
+    apiGetAllOffers(),
+  ]);
   const portalMap = portalsById(portals);
-  return page.items.map((item) => apiOfferToOffer(item, portalMap));
+  return items.map((item) => apiOfferToOffer(item, portalMap));
 }
 
 export async function getOfferById(id: string): Promise<Offer | undefined> {

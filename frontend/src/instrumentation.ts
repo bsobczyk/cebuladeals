@@ -19,7 +19,7 @@ export async function register() {
   let page: Awaited<ReturnType<typeof apiGetOffers>> | undefined;
   for (let attempt = 1; attempt <= 15; attempt++) {
     try {
-      page = await apiGetOffers(1);
+      page = await apiGetOffers(1, 1); // wystarczy total, bez pobierania danych
       break;
     } catch {
       if (attempt === 15) {
