@@ -41,7 +41,7 @@ services:
     container_name: cebuladeals-scraper-service
     environment:
       SCRAPER_INTERVAL: ${SCRAPER_INTERVAL:-3600000}
-      SCRAPER_TARGETS: ${SCRAPER_TARGETS:-olx mieszkania sprzedaz dabrowa-gornicza,otodom sprzedaz dabrowa-gornicza}
+      SCRAPER_TARGETS: ${SCRAPER_TARGETS:-olx mieszkania sprzedaz dabrowa-gornicza,otodom sprzedaz dabrowa-gornicza,gratka mieszkania dabrowa-gornicza}
       PROPERTY_API_URL: http://property-service:8000
     ports:
       - "8001:8000"

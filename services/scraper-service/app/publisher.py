@@ -39,6 +39,7 @@ def _payload(offer: ScrapedOffer, portal_id: str) -> dict:
         "published_at": offer.published_at.isoformat() if offer.published_at else None,
         "city": offer.city,
         "district": offer.district,
+        "address": offer.address,
         "price": str(offer.price) if offer.price else None,
         "price_per_m2": str(offer.price_per_m2) if offer.price_per_m2 else None,
         "area_m2": str(offer.area_m2) if offer.area_m2 else None,

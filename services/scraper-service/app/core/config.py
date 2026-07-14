@@ -10,7 +10,8 @@ class Settings(BaseSettings):
     # "<portal> <segmenty ścieżki...> <miasto>"
     scraper_targets: str = (
         "olx mieszkania sprzedaz dabrowa-gornicza,"
-        "otodom sprzedaz dabrowa-gornicza"
+        "otodom sprzedaz dabrowa-gornicza,"
+        "gratka mieszkania dabrowa-gornicza"
     )
     property_api_url: str = "http://localhost:8000"
 

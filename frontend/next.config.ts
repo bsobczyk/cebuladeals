@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
       // Miniatury scrapowanych ogłoszeń (OLX/Otodom używają wspólnego CDN)
       { protocol: "https", hostname: "**.olxcdn.com" },
       { protocol: "https", hostname: "**.otodomcdn.pl" },
+      // Zdjęcia z Gratki
+      { protocol: "https", hostname: "**.staticmorizon.com.pl" },
+      { protocol: "https", hostname: "**.cdngr.pl" },
     ],
   },
 };

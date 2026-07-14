@@ -16,6 +16,7 @@ class ScrapedOffer(BaseModel):
     published_at: datetime | None = None  # data publikacji na portalu
     city: str | None = None
     district: str | None = None
+    address: str | None = None  # ulica, np. "Aleja Zwycięstwa"
     # Współrzędne z portalu — tylko do geokodowania dzielnicy, nie publikowane
     latitude: float | None = None
     longitude: float | None = None

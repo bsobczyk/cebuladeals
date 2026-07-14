@@ -22,6 +22,7 @@ DISTRICT_STEMS: dict[str, list[tuple[str, str]]] = {
         ("podleknic", "Podłęknice"),
         ("strzemieszyce mal", "Strzemieszyce Małe"),
         ("strzemieszyc", "Strzemieszyce Wielkie"),
+        ("golonosk", "Gołonóg"),
         ("golonog", "Gołonóg"),
         ("zabkowic", "Ząbkowice"),
         ("mydlic", "Mydlice"),
@@ -63,19 +64,34 @@ def find_district(city_slug: str | None, *texts: str | None) -> str | None:
 
 
 class GeoDistrictResolver:
-    """Odwrotne geokodowanie Nominatim: współrzędne -> nazwa dzielnicy."""
+    """Geokodowanie Nominatim: współrzędne lub adres -> nazwa dzielnicy."""
 
-    NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
+    BASE_URL = "https://nominatim.openstreetmap.org"
     # Pola adresu OSM od najbardziej do najmniej "dzielnicowego"
     ADDRESS_KEYS = ("suburb", "quarter", "city_district", "neighbourhood", "hamlet")
 
     def __init__(self) -> None:
-        self._cache: dict[tuple[float, float], str | None] = {}
+        self._cache: dict[tuple, str | None] = {}
         self._lock = asyncio.Lock()
         self._last_request = 0.0
 
     async def resolve(self, lat: float, lon: float) -> str | None:
-        key = (round(lat, 3), round(lon, 3))
+        """Odwrotne geokodowanie współrzędnych ogłoszenia."""
+        return await self._query(
+            key=(round(lat, 3), round(lon, 3)),
+            path="/reverse",
+            params={"lat": lat, "lon": lon, "zoom": 14},
+        )
+
+    async def resolve_by_address(self, street: str, city: str) -> str | None:
+        """Wyszukiwanie po adresie (ulica + miasto) — gdy brak współrzędnych."""
+        return await self._query(
+            key=(street.lower(), city.lower()),
+            path="/search",
+            params={"street": street, "city": city, "addressdetails": 1, "limit": 1},
+        )
+
+    async def _query(self, key: tuple, path: str, params: dict) -> str | None:
         if key in self._cache:
             return self._cache[key]
 
@@ -89,24 +105,25 @@ class GeoDistrictResolver:
             try:
                 async with httpx.AsyncClient(timeout=10.0) as client:
                     response = await client.get(
-                        self.NOMINATIM_URL,
+                        f"{self.BASE_URL}{path}",
                         params={
-                            "lat": lat,
-                            "lon": lon,
+                            **params,
                             "format": "jsonv2",
-                            "zoom": 14,
                             "accept-language": "pl",
                         },
                         headers={"User-Agent": "CebulaDeals-scraper/0.1 (dev)"},
                     )
                     response.raise_for_status()
-                    address = response.json().get("address", {})
+                    data = response.json()
+                    if isinstance(data, list):  # /search zwraca listę wyników
+                        data = data[0] if data else {}
+                    address = data.get("address", {})
                     for field in self.ADDRESS_KEYS:
                         if address.get(field):
                             district = address[field]
                             break
             except Exception:
-                logger.warning("Geokodowanie (%s, %s) nie powiodło się", lat, lon)
+                logger.warning("Geokodowanie %s %s nie powiodło się", path, key)
 
             self._cache[key] = district
             return district
