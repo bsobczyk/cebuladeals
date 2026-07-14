@@ -66,6 +66,15 @@ def parse_target(descriptor: str) -> ScrapeTarget:
             descriptor=descriptor,
         )
 
+    if portal == "morizon":
+        path = "/".join([*middle, city])
+        return ScrapeTarget(
+            portal="morizon",
+            city=city,
+            url=f"https://www.morizon.pl/{path}/",
+            descriptor=descriptor,
+        )
+
     if portal == "otodom":
         province = CITY_TO_PROVINCE.get(city)
         if not province:
