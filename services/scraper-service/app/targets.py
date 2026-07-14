@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from urllib.parse import quote
 
 # Otodom wymaga województwa w ścieżce — słownik dla obsługiwanych miast.
 # Nieznane miasto = czytelny błąd konfiguracyjny w logach zamiast złego URL-a.
@@ -21,6 +22,13 @@ CITY_TO_PROVINCE = {
     "poznan": "wielkopolskie",
     "gdansk": "pomorskie",
     "lodz": "lodzkie",
+}
+
+
+# Nieruchomosci-online wymaga w zapytaniu nazwy miasta i ID lokalizacji —
+# bez nich zwraca listę ogólnopolską zamiast miejskiej.
+NIERUCHOMOSCI_ONLINE_CITIES = {
+    "dabrowa-gornicza": ("Dąbrowa Górnicza", "47529"),
 }
 
 
@@ -72,6 +80,25 @@ def parse_target(descriptor: str) -> ScrapeTarget:
             portal="morizon",
             city=city,
             url=f"https://www.morizon.pl/{path}/",
+            descriptor=descriptor,
+        )
+
+    if portal == "nieruchomosci-online":
+        location = NIERUCHOMOSCI_ONLINE_CITIES.get(city)
+        if not location:
+            raise ValueError(
+                f"Brak ID lokalizacji dla miasta '{city}' — dodaj je do"
+                " NIERUCHOMOSCI_ONLINE_CITIES"
+            )
+        city_name, location_id = location
+        query = ",".join(middle)
+        return ScrapeTarget(
+            portal="nieruchomosci-online",
+            city=city,
+            url=(
+                f"https://{city}.nieruchomosci-online.pl/szukaj.html"
+                f"?3,{query},,{quote(city_name)}:{location_id}"
+            ),
             descriptor=descriptor,
         )
 

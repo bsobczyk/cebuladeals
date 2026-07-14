@@ -1,17 +1,21 @@
 """
-Wspólny parser portali grupy Morizon-Gratka (gratka.pl, morizon.pl).
+Wspólny parser portali renderujących listę ofert w schema.org (ld+json):
+gratka.pl, morizon.pl, nieruchomosci-online.pl.
 
-Oba serwisy renderują listę ofert w bloku schema.org (ld+json):
-Product -> offers (AggregateOffer) -> offers[] (Offer + Accommodation).
-Różnią się tylko formatem identyfikatora ogłoszenia w URL-u.
+Wspólny szkielet: Product -> offers (AggregateOffer) -> offers[]
+(Offer + Accommodation). Portale różnią się formatem identyfikatora
+w URL-u oraz drobnymi wariantami zagnieżdżenia (Product bywa
+w mainEntity CollectionPage, offers bywa listą, cena za m² bywa
+w priceSpecification).
 """
 
 import json
 import logging
 import re
+from collections import Counter
 from decimal import Decimal, InvalidOperation
 
-from app.districts import find_district, geo_resolver
+from app.districts import _normalize, find_district, geo_resolver
 from app.models import ScrapedOffer
 from app.scrapers.http import fetch_html
 from app.targets import ScrapeTarget
@@ -42,21 +46,27 @@ def _ld_json_blocks(html: str) -> list[dict]:
     return blocks
 
 
-def parse_offers(
-    html: str, target: ScrapeTarget, portal_name: str, offer_id_re: re.Pattern
-) -> list[ScrapedOffer]:
-    blocks = _ld_json_blocks(html)
+def _find_product(blocks: list[dict]) -> dict | None:
+    for block in blocks:
+        if not isinstance(block, dict):
+            continue
+        if block.get("@type") == "Product":
+            return block
+        main = block.get("mainEntity")  # nieruchomosci-online: CollectionPage
+        if isinstance(main, dict) and main.get("@type") == "Product":
+            return main
+    return None
 
-    product = next(
-        (b for b in blocks if isinstance(b, dict) and b.get("@type") == "Product"),
-        None,
-    )
-    if not product:
-        raise ValueError(f"Brak bloku Product (ld+json) w odpowiedzi {portal_name}")
-    items = (product.get("offers") or {}).get("offers") or []
 
-    # Nazwa miasta z breadcrumbów (ostatni element, np. "Dąbrowa Górnicza")
-    city_name: str | None = None
+def _offer_items(product: dict) -> list[dict]:
+    offers = product.get("offers")
+    if isinstance(offers, list):  # AggregateOffer bywa opakowany w listę
+        offers = offers[0] if offers else {}
+    return (offers or {}).get("offers") or []
+
+
+def _city_name(blocks: list[dict], items: list[dict]) -> str | None:
+    # Preferencja: ostatni breadcrumb (np. "Dąbrowa Górnicza")
     breadcrumbs = next(
         (b for b in blocks if isinstance(b, dict) and b.get("@type") == "BreadcrumbList"),
         None,
@@ -64,7 +74,30 @@ def parse_offers(
     if breadcrumbs:
         elements = breadcrumbs.get("itemListElement") or []
         if elements:
-            city_name = elements[-1].get("name")
+            return elements[-1].get("name")
+    # Fallback: najczęstsze addressLocality (gdy portal wpisuje tam miasto)
+    localities = Counter(
+        locality
+        for item in items
+        if (
+            locality := ((item.get("itemOffered") or {}).get("address") or {}).get(
+                "addressLocality"
+            )
+        )
+    )
+    return localities.most_common(1)[0][0] if localities else None
+
+
+def parse_offers(
+    html: str, target: ScrapeTarget, portal_name: str, offer_id_re: re.Pattern
+) -> list[ScrapedOffer]:
+    blocks = _ld_json_blocks(html)
+
+    product = _find_product(blocks)
+    if not product:
+        raise ValueError(f"Brak bloku Product (ld+json) w odpowiedzi {portal_name}")
+    items = _offer_items(product)
+    city_name = _city_name(blocks, items)
 
     offers: list[ScrapedOffer] = []
     for item in items:
@@ -99,7 +132,11 @@ def _item_to_offer(
 
     price = _decimal(item.get("price"))
     area = _decimal(floor_size.get("value"))
-    price_per_m2 = round(price / area, 2) if price and area else None
+    # nieruchomosci-online podaje cenę za m² wprost (UnitPriceSpecification MTK)
+    spec = item.get("priceSpecification") or {}
+    price_per_m2 = _decimal(spec.get("price")) if spec.get("unitCode") == "MTK" else None
+    if price_per_m2 is None and price and area:
+        price_per_m2 = round(price / area, 2)
 
     # addressLocality to zwykle dzielnica ("Ząbkowice"); gdy portal poda
     # samo miasto, dzielnicę próbujemy wyłuskać z tytułu/opisu/sluga URL-a
@@ -135,6 +172,18 @@ async def scrape_platform(
 ) -> list[ScrapedOffer]:
     html = await fetch_html(target.url)
     offers = parse_offers(html, target, portal_name, offer_id_re)
+
+    # Bezpiecznik: gdy strona zwróci inne miasto niż cel (np. listę
+    # ogólnopolską przy złym URL-u), nie publikujemy śmieci.
+    page_city = offers[0].city if offers else None
+    if page_city and _normalize(page_city) != _normalize(target.city.replace("-", " ")):
+        logger.error(
+            "%s: strona zwróciła miasto '%s' zamiast '%s' — pomijam wyniki (sprawdź URL celu)",
+            portal_name,
+            page_city,
+            target.city,
+        )
+        return []
     for offer in offers:
         # Ostatnia deska ratunku: geokodowanie ulicy (platforma nie daje współrzędnych)
         if not offer.district and offer.address and offer.city:

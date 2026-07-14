@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from app import publisher
 from app.core.config import settings
 from app.models import ScrapedOffer
-from app.scrapers import gratka, morizon, olx, otodom
+from app.scrapers import gratka, morizon, nieruchomosci_online, olx, otodom
 from app.targets import parse_targets
 
 logger = logging.getLogger(__name__)
@@ -15,6 +15,7 @@ SCRAPERS = {
     "otodom": otodom.scrape,
     "gratka": gratka.scrape,
     "morizon": morizon.scrape,
+    "nieruchomosci-online": nieruchomosci_online.scrape,
 }
 
 

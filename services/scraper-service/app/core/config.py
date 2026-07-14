@@ -12,7 +12,8 @@ class Settings(BaseSettings):
         "olx mieszkania sprzedaz dabrowa-gornicza,"
         "otodom sprzedaz dabrowa-gornicza,"
         "gratka mieszkania dabrowa-gornicza,"
-        "morizon mieszkania dabrowa-gornicza"
+        "morizon mieszkania dabrowa-gornicza,"
+        "nieruchomosci-online mieszkanie sprzedaz dabrowa-gornicza"
     )
     property_api_url: str = "http://localhost:8000"
 
