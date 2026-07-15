@@ -7,6 +7,7 @@ CITY_TO_PROVINCE = {
     "dabrowa-gornicza": "slaskie",
     "bedzin": "slaskie",
     "sosnowiec": "slaskie",
+    "zawiercie": "slaskie",
     "czeladz": "slaskie",
     "katowice": "slaskie",
     "bytom": "slaskie",
@@ -25,10 +26,18 @@ CITY_TO_PROVINCE = {
 }
 
 
-# Nieruchomosci-online wymaga w zapytaniu nazwy miasta i ID lokalizacji —
-# bez nich zwraca listę ogólnopolską zamiast miejskiej.
+# Miasta niebędące powiatami grodzkimi mają w ścieżce Otodomu powiat
+# (domyślnie powiat = miasto, np. slaskie/sosnowiec/sosnowiec/sosnowiec)
+CITY_TO_COUNTY = {
+    "zawiercie": "zawiercianski",
+}
+
+# Nieruchomosci-online wymaga w zapytaniu nazwy miasta (z diakrytykami) —
+# bez niej zwraca listę ogólnopolską zamiast miejskiej.
 NIERUCHOMOSCI_ONLINE_CITIES = {
-    "dabrowa-gornicza": ("Dąbrowa Górnicza", "47529"),
+    "dabrowa-gornicza": "Dąbrowa Górnicza",
+    "sosnowiec": "Sosnowiec",
+    "zawiercie": "Zawiercie",
 }
 
 
@@ -84,20 +93,19 @@ def parse_target(descriptor: str) -> ScrapeTarget:
         )
 
     if portal == "nieruchomosci-online":
-        location = NIERUCHOMOSCI_ONLINE_CITIES.get(city)
-        if not location:
+        city_name = NIERUCHOMOSCI_ONLINE_CITIES.get(city)
+        if not city_name:
             raise ValueError(
-                f"Brak ID lokalizacji dla miasta '{city}' — dodaj je do"
+                f"Brak nazwy miasta '{city}' — dodaj ją do"
                 " NIERUCHOMOSCI_ONLINE_CITIES"
             )
-        city_name, location_id = location
         query = ",".join(middle)
         return ScrapeTarget(
             portal="nieruchomosci-online",
             city=city,
             url=(
                 f"https://{city}.nieruchomosci-online.pl/szukaj.html"
-                f"?3,{query},,{quote(city_name)}:{location_id}"
+                f"?3,{query},,{quote(city_name)}"
             ),
             descriptor=descriptor,
         )
@@ -110,12 +118,13 @@ def parse_target(descriptor: str) -> ScrapeTarget:
             )
         transaction = middle[0] if middle else "sprzedaz"
         estate = middle[1] if len(middle) > 1 else "mieszkanie"
+        county = CITY_TO_COUNTY.get(city, city)
         return ScrapeTarget(
             portal="otodom",
             city=city,
             url=(
                 f"https://www.otodom.pl/pl/wyniki/{transaction}/{estate}"
-                f"/{province}/{city}/{city}/{city}"
+                f"/{province}/{county}/{city}/{city}"
             ),
             descriptor=descriptor,
         )

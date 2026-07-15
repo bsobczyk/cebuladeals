@@ -41,7 +41,7 @@ services:
     container_name: cebuladeals-scraper-service
     environment:
       SCRAPER_INTERVAL: ${SCRAPER_INTERVAL:-3600000}
-      SCRAPER_TARGETS: ${SCRAPER_TARGETS:-olx mieszkania sprzedaz dabrowa-gornicza,otodom sprzedaz dabrowa-gornicza,gratka mieszkania dabrowa-gornicza,morizon mieszkania dabrowa-gornicza,nieruchomosci-online mieszkanie sprzedaz dabrowa-gornicza}
+      SCRAPER_TARGETS: ${SCRAPER_TARGETS:-olx mieszkania sprzedaz dabrowa-gornicza,otodom sprzedaz dabrowa-gornicza,gratka mieszkania dabrowa-gornicza,morizon mieszkania dabrowa-gornicza,nieruchomosci-online mieszkanie sprzedaz dabrowa-gornicza,olx mieszkania sprzedaz sosnowiec,otodom sprzedaz sosnowiec,gratka mieszkania sosnowiec,morizon mieszkania sosnowiec,nieruchomosci-online mieszkanie sprzedaz sosnowiec,olx mieszkania sprzedaz zawiercie,otodom sprzedaz zawiercie,gratka mieszkania zawiercie,morizon mieszkania zawiercie,nieruchomosci-online mieszkanie sprzedaz zawiercie}
       PROPERTY_API_URL: http://property-service:8000
     ports:
       - "8001:8000"

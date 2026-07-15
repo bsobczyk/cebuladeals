@@ -13,7 +13,17 @@ class Settings(BaseSettings):
         "otodom sprzedaz dabrowa-gornicza,"
         "gratka mieszkania dabrowa-gornicza,"
         "morizon mieszkania dabrowa-gornicza,"
-        "nieruchomosci-online mieszkanie sprzedaz dabrowa-gornicza"
+        "nieruchomosci-online mieszkanie sprzedaz dabrowa-gornicza,"
+        "olx mieszkania sprzedaz sosnowiec,"
+        "otodom sprzedaz sosnowiec,"
+        "gratka mieszkania sosnowiec,"
+        "morizon mieszkania sosnowiec,"
+        "nieruchomosci-online mieszkanie sprzedaz sosnowiec,"
+        "olx mieszkania sprzedaz zawiercie,"
+        "otodom sprzedaz zawiercie,"
+        "gratka mieszkania zawiercie,"
+        "morizon mieszkania zawiercie,"
+        "nieruchomosci-online mieszkanie sprzedaz zawiercie"
     )
     property_api_url: str = "http://localhost:8000"
 
