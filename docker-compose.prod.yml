@@ -1,0 +1,95 @@
+# Wdrożenie produkcyjne na VPS z zewnętrznym Traefikiem (np. Hostinger).
+# Użycie: docker compose -f docker-compose.prod.yml up -d --build
+#
+# Różnice względem docker-compose.yml (dev):
+# - brak publikowanych portów: jedynym wejściem jest Traefik -> frontend (HTTPS),
+# - brak bind-mountów i --reload; property-service wykonuje migracje przy starcie,
+# - restart: unless-stopped na wszystkich usługach,
+# - frontend podpięty do zewnętrznej sieci Traefika przez labelki.
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    container_name: cebuladeals-db
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  property-service:
+    build: ./services/property-service
+    container_name: cebuladeals-property-service
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  scraper-service:
+    build: ./services/scraper-service
+    container_name: cebuladeals-scraper-service
+    restart: unless-stopped
+    environment:
+      SCRAPER_INTERVAL: ${SCRAPER_INTERVAL:-3600000}
+      SCRAPER_TARGETS: ${SCRAPER_TARGETS}
+      PROPERTY_API_URL: http://property-service:8000
+    depends_on:
+      property-service:
+        condition: service_healthy
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  frontend:
+    build: ./frontend
+    container_name: cebuladeals-frontend
+    restart: unless-stopped
+    environment:
+      PROPERTY_API_URL: http://property-service:8000
+      SCRAPER_API_URL: http://scraper-service:8000
+      # ENV celowo nieustawione: na produkcji bazę wypełnia scraper, nie mocki
+    depends_on:
+      property-service:
+        condition: service_healthy
+      scraper-service:
+        condition: service_healthy
+    networks: [internal, traefik-public]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:-traefik}
+      # HTTPS
+      - traefik.http.routers.cebuladeals.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.cebuladeals.entrypoints=websecure
+      - traefik.http.routers.cebuladeals.tls.certresolver=${CERT_RESOLVER:-letsencrypt}
+      - traefik.http.services.cebuladeals.loadbalancer.server.port=3000
+      # przekierowanie HTTP -> HTTPS
+      - traefik.http.routers.cebuladeals-http.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.cebuladeals-http.entrypoints=web
+      - traefik.http.routers.cebuladeals-http.middlewares=cebuladeals-redirect
+      - traefik.http.middlewares.cebuladeals-redirect.redirectscheme.scheme=https
+
+networks:
+  internal:
+  traefik-public:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik}
+
+volumes:
+  pgdata:
